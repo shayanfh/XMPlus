@@ -106,31 +106,17 @@ func (c *Controller) removeInboundSubscriptions(users []string, tag string) erro
 	return nil
 }
 
-func (c *Controller) getTraffic(email string) (up int64, down int64, upCounter stats.Counter, downCounter stats.Counter) {
-	upName := "user>>>" + email + ">>>traffic>>>uplink"
-	downName := "user>>>" + email + ">>>traffic>>>downlink"
-	upCounter = c.stm.GetCounter(upName)
-	downCounter = c.stm.GetCounter(downName)
-	if upCounter != nil && upCounter.Value() != 0 {
-		up = upCounter.Value()
-	} else {
-		upCounter = nil
-	}
-	if downCounter != nil && downCounter.Value() != 0 {
-		down = downCounter.Value()
-	} else {
-		downCounter = nil
-	}
-	return up, down, upCounter, downCounter
+type trafficReading struct {
+	counter stats.Counter
+	bytes   int64
 }
 
-func (c *Controller) resetTraffic(upCounterList *[]stats.Counter, downCounterList *[]stats.Counter) {
-	for _, upCounter := range *upCounterList {
-		upCounter.Set(0)
+func (c *Controller) readTraffic(email, direction string) trafficReading {
+	counter := c.stm.GetCounter("user>>>" + email + ">>>traffic>>>" + direction)
+	if counter == nil {
+		return trafficReading{}
 	}
-	for _, downCounter := range *downCounterList {
-		downCounter.Set(0)
-	}
+	return trafficReading{counter: counter, bytes: counter.Value()}
 }
 
 func (c *Controller) AddInboundLimiter(tag string, nodeSpeedLimit uint64, userList *[]api.SubscriptionInfo, globalIPLimit *limiter.IPLimit) error {

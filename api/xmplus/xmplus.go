@@ -301,6 +301,9 @@ func (c *APIClient) ReportSubscriptionTraffic(subscriptionTraffic *[]api.Subscri
 		SetBody(postData).
 		ForceContentType("application/json").
 		Post(path)
+	if err == nil && !res.IsSuccess() {
+		return fmt.Errorf("traffic report for node %d failed with HTTP %d", c.NodeID, res.StatusCode())
+	}
 	_, err = c.parseResponse(res, path, err)
 	if err != nil {
 		return err

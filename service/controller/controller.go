@@ -501,36 +501,37 @@ func compareSubscriptionList(old, new *[]api.SubscriptionInfo) (deleted, added [
 func (c *Controller) userInfoMonitor() (err error) {
 	// Get Subscription traffic
 	var subscriptionTraffic []api.SubscriptionTraffic
-	var upCounterList []stats.Counter
-	var downCounterList []stats.Counter
+	var reported []trafficReading
 
 	for _, subscription := range *c.subscriptionList {
-		up, down, upCounter, downCounter := c.getTraffic(c.buildUserTag(&subscription))
-		if up > 0 || down > 0 {
+		tag := c.buildUserTag(&subscription)
+		up := c.readTraffic(tag, "uplink")
+		down := c.readTraffic(tag, "downlink")
+		if up.bytes > 0 || down.bytes > 0 {
 			subscriptionTraffic = append(subscriptionTraffic, api.SubscriptionTraffic{
 				UID:      subscription.UID,
 				Email:    subscription.Email,
-				Upload:   up,
-				Download: down})
+				Upload:   up.bytes,
+				Download: down.bytes})
 
-			if upCounter != nil {
-				upCounterList = append(upCounterList, upCounter)
+			if up.bytes > 0 {
+				reported = append(reported, up)
 			}
-			if downCounter != nil {
-				downCounterList = append(downCounterList, downCounter)
+			if down.bytes > 0 {
+				reported = append(reported, down)
 			}
 		}
 	}
 
 	if len(subscriptionTraffic) > 0 {
-		var err error // Define an empty error
-
-		err = c.apiClient.ReportSubscriptionTraffic(&subscriptionTraffic)
-		// If report traffic error, not clear the traffic
-		if err != nil {
+		if err := c.apiClient.ReportSubscriptionTraffic(&subscriptionTraffic); err != nil {
 			log.Print(err)
 		} else {
-			c.resetTraffic(&upCounterList, &downCounterList)
+			// Subtract only the acknowledged bytes. Atomic Add preserves traffic
+			// that arrived while the panel was processing this report.
+			for _, reading := range reported {
+				reading.counter.Add(-reading.bytes)
+			}
 		}
 	}
 
