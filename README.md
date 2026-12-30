@@ -1,5 +1,38 @@
 # XMPlus
 
+## Traffic accounting fix · v1.2.0+traffic.1
+
+This fork builds on [XMPlus v1.2.0](https://github.com/XMPlusDev/XMPlus/tree/v1.2.0).
+Previously, an upload or download could continue while the panel processed a usage report.
+Clearing the entire counter when the panel replied discarded those new bytes.
+The controller now subtracts only the reported amount after a successful response.
+Traffic that arrives during the request stays in the counter for the next report.
+
+Failed reports keep their bytes for retry, including when the panel returns HTTP 400.
+A lost response after the panel accepts a report can still lead to a retry.
+This change does not alter the reporting interval or panel multipliers.
+
+### Build and test this version
+
+The tested source is tagged `v1.2.0+traffic.1`. Run the following commands from the root
+of this branch with Go 1.23.12 to reproduce the Linux x86-64 build.
+
+```sh
+export CGO_ENABLED=0 GOOS=linux GOARCH=amd64
+go test -trimpath -mod=readonly -vet=off -count=30 -run '^TestTraffic' ./api/xmplus ./service/controller
+go build -trimpath -mod=readonly -buildvcs=false -ldflags='-s -w -buildid= -X github.com/XMPlusDev/XMPlus/cmd.version=v1.2.0+traffic.1' -o XMPlus .
+./XMPlus version
+```
+
+The focused tests cover concurrent usage, failed reports, separate accounts and idle intervals.
+The test command skips existing Go vet warnings in the upstream controller and API model.
+The upstream certificate tests also require an older API.
+
+The installer in the original documentation below downloads the upstream release.
+Use the build command above for the traffic fix.
+
+---
+
 #### Config directory
 ```
 /etc/XMPlus
